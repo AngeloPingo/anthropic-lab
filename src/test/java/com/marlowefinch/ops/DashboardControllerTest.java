@@ -1,31 +1,33 @@
 package com.marlowefinch.ops;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.format.DateTimeParseException;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import jakarta.servlet.ServletException;
 
-/** The JSON API through MockMvc, plus one real HTTP call to observe the error path. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+/**
+ * The JSON API through MockMvc. No real HTTP server is started (MOCK environment), so the
+ * suite runs on machines where the JVM cannot open loopback sockets for Tomcat.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
 @ActiveProfiles("demo")
 class DashboardControllerTest {
 
     @Autowired
     private MockMvc mvc;
-
-    @Autowired
-    private TestRestTemplate http;
 
     @Test
     void healthReportsUpAndTheFixedToday() throws Exception {
@@ -113,12 +115,14 @@ class DashboardControllerTest {
     /**
      * Documents the current behaviour: query parameters are not validated, so a malformed
      * date is parsed straight into an exception and the client gets a 500. TODO-232 turns
-     * this into a 400 with an errors list. (A real HTTP call is used here because MockMvc
-     * rethrows unhandled exceptions instead of rendering the error response.)
+     * this into a 400 with an errors list. MockMvc rethrows unhandled exceptions instead of
+     * rendering the 500, so this asserts the exception that a real server would turn into one.
      */
     @Test
     void malformedFromCurrentlyProducesA5xx() {
-        ResponseEntity<String> response = http.getForEntity("/api/kpis?from=next-tuesday", String.class);
-        assertThat(response.getStatusCode().is5xxServerError()).isTrue();
+        Throwable thrown = catchThrowable(
+                () -> mvc.perform(get("/api/kpis").param("from", "next-tuesday")));
+        assertThat(thrown).isInstanceOf(ServletException.class);
+        assertThat(thrown.getCause()).isInstanceOf(DateTimeParseException.class);
     }
 }
