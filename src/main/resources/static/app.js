@@ -122,7 +122,8 @@
       chartOnTime: document.getElementById('chart-on-time'),
       chartTickets: document.getElementById('chart-tickets'),
       lateBody: document.getElementById('late-body'),
-      vendors: document.getElementById('vendors-list')
+      vendors: document.getElementById('vendors-list'),
+      themeToggle: document.getElementById('theme-toggle')
     };
 
     var state = {
@@ -286,6 +287,46 @@
         p.button.classList.toggle('active', p.days === state.preset);
       });
     }
+
+    // ---------- Theme ----------
+
+    // Dark unless the user has picked light. The OS setting is deliberately ignored.
+    var THEME_KEY = 'ops-theme';
+    var THEMES = ['light', 'dark'];
+    var DEFAULT_THEME = 'dark';
+
+    function storedTheme() {
+      try {
+        var value = document.defaultView.localStorage.getItem(THEME_KEY);
+        return THEMES.indexOf(value) >= 0 ? value : null;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function saveTheme(theme) {
+      try {
+        document.defaultView.localStorage.setItem(THEME_KEY, theme);
+      } catch (err) {
+        // Storage blocked: the theme still applies for this page view.
+      }
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      // The label names the theme you will get on the next click.
+      els.themeToggle.textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
+    }
+
+    function toggleTheme() {
+      var current = document.documentElement.getAttribute('data-theme');
+      var next = current === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      saveTheme(next);
+    }
+
+    applyTheme(storedTheme() || DEFAULT_THEME);
+    els.themeToggle.addEventListener('click', toggleTheme);
 
     // ---------- Loading ----------
 
